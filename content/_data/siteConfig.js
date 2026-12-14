@@ -4,11 +4,11 @@ module.exports = {
   title: "Religious Studies Blogs",
   description: "A public RSS reader for Religious Studies blogs",
   author: "Multiple Authors",
-  url: "https://rs-rss.com/",
+  url: "https://www.rs-rss.com/",
   github: {
     project: "https://github.com/adamdjbrett/rs-rss.com",
   },
-  userAgent: "https://rs-rss.com/",
+  userAgent: "https://www.rs-rss.com/",
   language: "en",
   generator: {
     name: "Eleventy",

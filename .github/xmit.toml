@@ -1,0 +1,21 @@
+404 = "404.html"
+
+[[redirects]]
+from = "^/\\.well-known/host-meta(.*)$"
+to = "https://fed.brid.gy/.well-known/host-meta$1"
+permanent = false
+
+[[redirects]]
+from = "^/\\.well-known/webfinger.*$"
+to = "https://fed.brid.gy/.well-known/webfinger"
+permanent = false
+
+[[redirects]]
+from = "^/podcast/?$"
+to = "https://podcasts.rs-rss.com"
+permanent = true
+
+[[redirects]]
+from = "^/podcasts/?$"
+to = "https://podcasts.rs-rss.com"
+permanent = true

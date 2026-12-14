@@ -1,48 +1,87 @@
-name: Update site
+name: Deploy to xmit
+
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Verify public routing without uploading
+        type: boolean
+        default: true
   schedule:
-    - cron: "0 8 * * *" # Every day at 2am. Modify this as you see fit
+    - cron: "0 8 * * *"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: deploy-xmit
+  cancel-in-progress: false
 
 jobs:
-  DeploySite:
+  deploy:
+    if: github.ref == 'refs/heads/main' && !inputs.verify_only
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SITE_URL: https://www.rs-rss.com
+      XMIT_TEAM: ${{ vars.XMIT_TEAM }}
     steps:
-      - name: Deploy site
-        uses: lwojcik/github-action-deploy-static-site@v1
+      - uses: actions/checkout@v7
         with:
-          platform: netlify
-          netlify_deploy_hook_url: ${{ secrets.NETLIFY_DEPLOY_HOOK_URL }}
-          always_deploy: true
-          # Using Netlify? Configure this action as follows:
-          # platform: netlify
-          # netlify_deploy_hook_url: ${{ secrets.NETLIFY_DEPLOY_HOOK_URL }}
-          # always_deploy: true
-
-      - name: Checkout repository
-        if: success()
-        uses: actions/checkout@v4
+          persist-credentials: false
+      - uses: actions/setup-node@v7
         with:
-          fetch-depth: 0
-
-      - name: Log successful run in README
-        if: success()
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Build production site
+        env:
+          URL: ${{ env.SITE_URL }}
+          ELEVENTY_ENV: production
+        run: npm run build
+      - name: Prepare and verify upload
         run: |
-          stamp="$(date -u +'%Y-%m-%d %H:%M:%S')"
-          echo "Ran successfully ${stamp}" >> README.md
-
-      - name: Commit and push README update
-        if: success()
+          test -s _site/index.html
+          printf '%s\n' "$GITHUB_SHA" > _site/xmit-release.txt
+          grep -Fq "$SITE_URL" _site/index.html
+          rm -f _site/{CNAME,_headers,_redirects}
+          test -s _site/404.html
+          cp .github/xmit.toml _site/xmit.toml
+          python3 -c 'import tomllib; tomllib.load(open("_site/xmit.toml", "rb"))'
+      - name: Deploy verified output
+        env:
+          XMIT_KEY: ${{ secrets.XMIT_KEY }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md
-          if git diff --cached --quiet; then
-            echo "No README changes to commit."
+          if [[ -z "$XMIT_TEAM" ]]; then
+            echo "::notice::Build only. Set XMIT_TEAM and XMIT_KEY to enable deployment."
             exit 0
           fi
-          git commit -m "chore: log successful workflow run ${GITHUB_RUN_ID}"
-          git push
+          [[ "$XMIT_TEAM" =~ ^[0-9]+$ ]] || { echo "::error::Invalid XMIT_TEAM"; exit 1; }
+          test -n "$XMIT_KEY" || { echo "::error::Missing XMIT_KEY secret"; exit 1; }
+          target="${SITE_URL#https://}@$XMIT_TEAM"
+          for attempt in 1 2 3; do
+            if timeout --kill-after=10s 8m npx --yes @xmit.co/xmit@0.5.2-0 "$target" _site; then
+              echo "Uploaded $SITE_URL to xmit" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if (( attempt < 3 )); then sleep $((attempt * 15)); fi
+          done
+          echo "::error::Deployment failed after three attempts"
+          exit 1
+
+  verify:
+    name: Verify live site
+    needs: deploy
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      (inputs.verify_only || (needs.deploy.result == 'success' && vars.XMIT_TEAM != '' && vars.XMIT_STAGING != 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash .github/check-live.sh
