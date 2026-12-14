@@ -1,6 +1,6 @@
 # Religious Stuides RSS Aggregator [RS-RSS.com](https://rs-rss.com)
 [![Netlify Status](https://api.netlify.com/api/v1/badges/58a6c39a-f478-4a62-813a-bae8dad5ea39/deploy-status)](https://app.netlify.com/sites/rs-rss/deploys)
-[![Update site](https://github.com/adamdjbrett/rs-rss.com/actions/workflows/scheduled_build.yml/badge.svg)](https://github.com/adamdjbrett/rs-rss.com/actions/workflows/scheduled_build.yml)
+[![Deploy to xmit](https://github.com/adamdjbrett/rs-rss.com/actions/workflows/scheduled_build.yml/badge.svg?branch=main)](https://github.com/adamdjbrett/rs-rss.com/actions/workflows/scheduled_build.yml)
 
 ## [Multiplicity - RSS Aggregator Starter Based On Eleventy](https://github.com/lwojcik/eleventy-template-multiplicity)
 
@@ -350,3 +350,5 @@ Ran successfully 2026-12-11 00:56:05
 Ran successfully 2026-12-12 01:01:00
 Ran successfully 2026-12-12 23:34:40
 Ran successfully 2026-12-13 23:22:37
+
+Thanks to [xmit.co](https://xmit.co) for hosting.
